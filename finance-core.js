@@ -285,9 +285,9 @@ export function budgetComparison(budgets = [], rows = [], month, limit = 4) {
 // Accetta importi numerici italiani o internazionali (es. 5,58 €, 5.58, 1.234,56 €).
 export function normalizeShortcutAmount(value) {
   let raw = String(value ?? '')
-    .replace(/[€\\u00a0\\u202f\\s]/g, '')
+    .replace(/[€\u00a0\u202f\s]/g, '')
     .trim();
-  if (!raw || !/^[+-]?\\d[\\d.,]*$/.test(raw)) return NaN;
+  if (!raw || !/^[+-]?\d[\d.,]*$/.test(raw)) return NaN;
   const comma = raw.lastIndexOf(',');
   const dot = raw.lastIndexOf('.');
   if (comma >= 0 && dot >= 0) {
@@ -297,7 +297,7 @@ export function normalizeShortcutAmount(value) {
     raw = raw.replace(decimal, '.');
   } else if (comma >= 0) {
     raw = raw.replace(/,/g, '.');
-  } else if ((raw.match(/\\./g) || []).length > 1) {
+  } else if ((raw.match(/\./g) || []).length > 1) {
     const parts = raw.split('.');
     const decimalPart = parts.pop();
     raw = parts.join('') + '.' + decimalPart;
