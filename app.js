@@ -11,13 +11,14 @@ import {
   normalizeShortcutCategory,
   normalizeShortcutSpace,
   normalizeShortcutDate,
+  normalizeShortcutAmount,
   monthlyTrend,
   serializeFinanceCsv,
   settlementPlan,
   summarizeTransactions,
   validateRecurringPlanInput,
   validateTransactionInput,
-} from './finance-core.js?v=20261117-date-it';
+} from './finance-core.js?v=20261122-amount-it';
 import { buildPaydayCycles, summarizePaydayCycle, paydayCycleBudgetComparison, forecastCashflow } from './payday-cycle-core.js?v=20261102-1';
 import {
   normalizeStatementRows,
@@ -4113,7 +4114,7 @@ import {
     if (shortcutImportRunning || !db || !user || !spaces.length) return;
     const params = new URLSearchParams(location.search);
     if (params.get('finanze') !== 'add') return;
-    const amount = Number(String(params.get('amount') || '').replace(',', '.'));
+    const amount = normalizeShortcutAmount(params.get('amount'));
     const description = String(params.get('description') || params.get('merchant') || '')
       .trim()
       .slice(0, 160);
