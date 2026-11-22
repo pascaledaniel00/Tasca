@@ -8,6 +8,7 @@ import {
   normalizeShortcutCategory,
   normalizeShortcutSpace,
   normalizeShortcutDate,
+  normalizeShortcutAmount,
   monthlyTrend,
   serializeFinanceCsv,
   settlementPlan,
@@ -15,6 +16,17 @@ import {
   validateRecurringPlanInput,
   validateTransactionInput,
 } from '../finance-core.js';
+
+test('normalizeShortcutAmount accepts currency and Italian decimal formats', () => {
+  assert.equal(normalizeShortcutAmount('5,58\u00a0€'), 5.58);
+  assert.equal(normalizeShortcutAmount('5,58 €'), 5.58);
+  assert.equal(normalizeShortcutAmount('€ 5,58'), 5.58);
+  assert.equal(normalizeShortcutAmount('5.58'), 5.58);
+  assert.equal(normalizeShortcutAmount('1.234,56 €'), 1234.56);
+  assert.equal(normalizeShortcutAmount('1,234.56'), 1234.56);
+  assert.equal(normalizeShortcutAmount('12'), 12);
+  assert.equal(normalizeShortcutAmount('test 5,58'), NaN);
+});
 
 test('normalizeShortcutDate accetta date italiane e ISO e rifiuta date impossibili', () => {
   assert.equal(normalizeShortcutDate('17-11-2026'), '2026-11-17');
