@@ -2942,7 +2942,7 @@ import {
           const name = String(metadata.display_name || metadata.full_name || metadata.name || '').trim();
           return name || ('Partecipante · ' + String(id).slice(0, 8));
         };
-        payerOptions = '<div class="field full"><label for="txPaidBy">Chi ha pagato?</label><select name="paid_by" id="txPaidBy">' +
+        payerOptions = '<div class="field full" id="txPayerField"><label for="txPaidBy">Chi ha pagato?</label><select name="paid_by" id="txPaidBy">' +
           [...membersById.entries()]
             .map(([id, member]) => '<option value="' + esc(id) + '" ' +
               ((t?.paid_by || user.id) === id ? 'selected' : '') + '>' +
@@ -2969,6 +2969,8 @@ import {
     );
     $('txType').addEventListener('change', (e) => {
       $('txCategory').innerHTML = categoriesOptions(e.target.value);
+      const payerField = $('txPayerField');
+      if (payerField) payerField.hidden = e.target.value !== 'expense';
     });
     $('txForm').addEventListener('submit', saveTransaction);
   }
