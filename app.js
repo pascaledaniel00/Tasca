@@ -440,9 +440,9 @@ import {
   function fmtDate(s) {
     return formatItalianDate(s);
   }
-  function movementHtml(t, actions = false) {
+  function movementHtml(t, actions = false, payerLabel = '') {
     const positive = t.type === 'income' || t.type === 'refund';
-    return `<div class="movement"><div class="movicon">${t.type === 'income' ? '↗' : t.type === 'transfer' ? '⇄' : t.type === 'refund' ? '↩' : '↘'}</div><div class="movinfo"><strong>${esc(t.description || t.category || typeLabel(t.type))}</strong><small>${esc(fmtDate(txDate(t)))} · ${esc(t.category || typeLabel(t.type))}${t.payment_method ? ' · ' + esc(t.payment_method) : ''}${t.status && t.status !== 'confirmed' ? ' · ' + esc(t.status === 'planned' ? 'Previsto' : 'Da verificare') : ''}</small></div><div class="amount ${positive ? 'income' : t.type === 'expense' ? 'expense' : ''}">${typeSign(t.type)} ${eur(t.amount)}</div>${actions ? `<div class="row-actions"><button class="btn small" data-edit-tx="${esc(t.id)}">Modifica</button><button class="btn small danger" data-delete-tx="${esc(t.id)}">Elimina</button></div>` : ''}</div>`;
+    return `<div class="movement"><div class="movicon">${t.type === 'income' ? '↗' : t.type === 'transfer' ? '⇄' : t.type === 'refund' ? '↩' : '↘'}</div><div class="movinfo"><strong>${esc(t.description || t.category || typeLabel(t.type))}</strong><small>${esc(fmtDate(txDate(t)))} · ${esc(t.category || typeLabel(t.type))}${t.payment_method ? ' · ' + esc(t.payment_method) : ''}${payerLabel && t.type === 'expense' ? ' · Pagato da ' + esc(payerLabel) : ''}${t.status && t.status !== 'confirmed' ? ' · ' + esc(t.status === 'planned' ? 'Previsto' : 'Da verificare') : ''}</small></div><div class="amount ${positive ? 'income' : t.type === 'expense' ? 'expense' : ''}">${typeSign(t.type)} ${eur(t.amount)}</div>${actions ? `<div class="row-actions"><button class="btn small" data-edit-tx="${esc(t.id)}">Modifica</button><button class="btn small danger" data-delete-tx="${esc(t.id)}">Elimina</button></div>` : ''}</div>`;
   }
   function emptyHtml(title, body) {
     return `<div class="empty"><b>${esc(title)}</b>${esc(body)}</div>`;
@@ -3401,7 +3401,7 @@ import {
         fetchAllRows(() =>
           db
             .from('space_members')
-            .select('user_id,role')
+            .select('*')
             .eq('space_id', id)
             .order('user_id', { ascending: true })
         ),
@@ -3431,7 +3431,12 @@ import {
     const memberIds = [
       ...new Set([...members.map((member) => member.user_id), space.owner_id].filter(Boolean)),
     ];
-    const labels = (id) => (id === user?.id ? 'Tu' : 'Partecipante ' + String(id).slice(0, 8));
+    const labels = (id) => {
+      if (id === user?.id) return 'Tu';
+      const member = members.find((item) => item.user_id === id) || {};
+      const name = String(member.display_name || member.full_name || member.name || '').trim();
+      return name || ('Partecipante ' + String(id).slice(0, 8));
+    };
     const eligibleExpenses = rows.filter(
       (transaction) => transaction.type === 'expense' && transaction.status === 'confirmed'
     );
@@ -3510,7 +3515,7 @@ import {
         : '') +
       planHtml +
       '<h3 class="u-mt-18">Movimenti dello spazio</h3><div>' +
-      rows.map((t) => movementHtml(t)).join('') +
+      rows.map((t) => movementHtml(t, false, t.paid_by ? labels(t.paid_by) : '')).join('') +
       '</div><h3 class="u-mt-18">Rimborsi registrati</h3>' +
       (settlements
         .map(
