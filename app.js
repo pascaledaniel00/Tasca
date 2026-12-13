@@ -2916,10 +2916,43 @@ import {
       );
     }
   }
-  function openTransactionForm(t = null, defaultType = 'expense', spaceId = null) {
+  async function openTransactionForm(t = null, defaultType = 'expense', spaceId = null) {
     editingTransaction = t;
     transactionSpaceId = t?.space_id || spaceId || activeSpaceId || null;
     const type = t?.type || defaultType;
+    const formSpace = spaces.find((space) => space.id === transactionSpaceId);
+    let payerOptions = '';
+    if (formSpace && formSpace.space_type !== 'personal' && type === 'expense') {
+      try {
+        const { data: memberRows, error } = await db
+          .from('space_members')
+          .select('*')
+          .eq('space_id', transactionSpaceId);
+        if (error) throw error;
+        const membersById = new Map();
+        (memberRows || []).forEach((member) => membersById.set(member.user_id, member));
+        if (formSpace.owner_id) membersById.set(formSpace.owner_id, membersById.get(formSpace.owner_id) || {});
+        membersById.set(user.id, membersById.get(user.id) || {});
+        if (t?.paid_by && !membersById.has(t.paid_by)) {
+          membersById.set(t.paid_by, { display_name: 'Partecipante non più presente' });
+        }
+        const displayMemberName = (id, member) => {
+          if (id === user.id) return 'Tu';
+          const metadata = member || {};
+          const name = String(metadata.display_name || metadata.full_name || metadata.name || '').trim();
+          return name || ('Partecipante · ' + String(id).slice(0, 8));
+        };
+        payerOptions = '<div class="field full"><label for="txPaidBy">Chi ha pagato?</label><select name="paid_by" id="txPaidBy">' +
+          [...membersById.entries()]
+            .map(([id, member]) => '<option value="' + esc(id) + '" ' +
+              ((t?.paid_by || user.id) === id ? 'selected' : '') + '>' +
+              esc(displayMemberName(id, member)) + '</option>')
+            .join('') +
+          '</select><small class="muted">Indica la persona che ha anticipato materialmente questa spesa.</small></div>';
+      } catch (memberError) {
+        notify('Non riesco a caricare i partecipanti dello spazio: ' + (memberError.message || 'errore database'), 'error');
+      }
+    }
     openModal(
       t ? 'Modifica movimento' : 'Nuovo movimento',
       `<form id="txForm"><div class="formgrid">
@@ -2930,6 +2963,7 @@ import {
  <div class="field"><label>Data operazione</label><input name="date" type="date" required value="${esc(txDate(t) || today())}"></div>
  <div class="field"><label>Metodo di pagamento</label><select name="payment_method"><option value="">Non specificato</option>${['Carta', 'Apple Pay', 'Contanti', 'Bonifico', 'PayPal', 'Addebito diretto', 'Altro'].map((x) => `<option ${t?.payment_method === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
  <div class="field"><label>Stato</label><select name="status"><option value="confirmed" ${!t || t.status === 'confirmed' ? 'selected' : ''}>Confermato</option><option value="planned" ${t?.status === 'planned' ? 'selected' : ''}>Previsto</option><option value="verify" ${t?.status === 'verify' ? 'selected' : ''}>Da verificare</option></select></div>
+ ${payerOptions}
  <div class="field full"><label>Note (facoltative)</label><textarea name="notes" maxlength="1000">${esc(t?.notes || '')}</textarea></div>
  </div><div class="notice warn tiny">La data è quella dell’operazione. Non è una conferma bancaria automatica.</div><button class="btn primary full" type="submit">${t ? 'Salva modifiche' : 'Registra movimento'}</button></form>`
     );
