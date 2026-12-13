@@ -2989,7 +2989,7 @@ import {
         description: String(f.get('description')).trim(),
         category: f.get('category'),
         occurred_on: f.get('date'),
-        paid_by: user.id,
+        paid_by: f.get('type') === 'expense' ? (f.get('paid_by') || user.id) : user.id,
         created_by: user.id,
         payment_method: f.get('payment_method') || null,
         status: f.get('status'),
