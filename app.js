@@ -3250,9 +3250,18 @@ import {
             const u = new URL(location.href);
             u.searchParams.set('invite', inv.invite_token);
             const link = u.toString();
+            let emailSent = false, emailError = '';
+            try {
+              await callTascaAI('send_invitation', {
+                email, link, space_name: name, sender_name: getDisplayName()
+              });
+              emailSent = true;
+            } catch (mailError) {
+              emailError = mailError.message || 'Invio email non riuscito.';
+            }
             openModal(
-              'Spazio creato · Invito pronto',
-              `<div class="notice"><strong>${esc(name)}</strong> è stato creato. Invia il link a ${esc(email)}. Scade il ${esc(formatItalianDateTime(inv.expires_at))}.</div><div class="field"><label for="newInviteLink">Link d’invito</label><input id="newInviteLink" readonly value="${esc(link)}" class="invite-link-input"></div><button class="btn terra full" id="copyNewInviteLink" type="button">Copia link d’invito</button><button class="btn full u-mt-8" id="finishInvite" type="button">Vai allo spazio</button>`
+              'Spazio creato · Invito ' + (emailSent ? 'inviato' : 'pronto'),
+              `<div class="notice"><strong>${esc(name)}</strong> è stato creato. ${emailSent ? 'Email inviata a ' + esc(email) + '.' : 'L’email a ' + esc(email) + ' non è stata inviata: ' + esc(emailError) + ' Il link resta disponibile qui sotto.'} Scade il ${esc(formatItalianDateTime(inv.expires_at))}.</div><div class="field"><label for="newInviteLink">Link d’invito</label><input id="newInviteLink" readonly value="${esc(link)}" class="invite-link-input"></div><button class="btn terra full" id="copyNewInviteLink" type="button">Copia link d’invito</button><button class="btn full u-mt-8" id="finishInvite" type="button">Vai allo spazio</button>`
             );
             $('copyNewInviteLink').addEventListener('click', async () => {
               try {
@@ -3562,14 +3571,23 @@ import {
           const url = new URL(location.href);
           url.searchParams.set('invite', row.invite_token);
           const link = url.toString();
+          let emailSent = false, emailError = '';
+          try {
+            await callTascaAI('send_invitation', {
+              email, link, space_name: spaces.find((space) => space.id === id)?.name || 'uno spazio condiviso',
+              sender_name: getDisplayName()
+            });
+            emailSent = true;
+          } catch (mailError) {
+            emailError = mailError.message || 'Invio email non riuscito.';
+          }
           result.innerHTML =
-            '<div class="notice"><strong>Invito creato</strong><p class="tiny">Scade: ' +
-            esc(formatItalianDateTime(row.expires_at)) +
-            '</p><input id="inviteLink" readonly value="' +
-            esc(link) +
-            '" class="invite-link-input-compact"><button class="btn small u-mt-8" id="copyInviteLink" type="button">Copia link</button><p class="tiny muted">Condividi il link solo con ' +
-            esc(email) +
-            '. Il token viene mostrato solo ora.</p></div>';
+            '<div class="notice"><strong>' + (emailSent ? 'Invito inviato via email' : 'Invito creato, email non inviata') + '</strong><p class="tiny">' +
+            (emailSent ? 'Email inviata a ' + esc(email) + '.' : esc(emailError) + ' Copia il link e condividilo manualmente.') +
+            '</p><p class="tiny">Scade: ' + esc(formatItalianDateTime(row.expires_at)) +
+            '</p><input id="inviteLink" readonly value="' + esc(link) +
+            '" class="invite-link-input-compact"><button class="btn small u-mt-8" id="copyInviteLink" type="button">Copia link</button><p class="tiny muted">Link personale per ' +
+            esc(email) + '. Il token viene mostrato solo ora.</p></div>';
           $('copyInviteLink').addEventListener('click', async () => {
             try {
               await navigator.clipboard.writeText(link);
