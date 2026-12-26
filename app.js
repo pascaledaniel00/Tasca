@@ -544,6 +544,10 @@ import {
         throw error;
       }
 
+      if (task === 'send_invitation') {
+        if (result.sent === true) return result;
+        throw new Error('Il servizio non ha confermato l’invio dell’email.');
+      }
       if (typeof result.text !== 'string' || !result.text.trim()) {
         throw new Error('Il Worker ha risposto, ma non ha restituito consigli testuali.');
       }
