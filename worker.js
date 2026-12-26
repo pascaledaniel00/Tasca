@@ -447,6 +447,58 @@ export default {
     }
 
     const task = body && body.task;
+    if (task === 'send_invitation') {
+      if (!env.RESEND_API_KEY || !env.INVITE_FROM_EMAIL) {
+        return json({
+          code: 'INVITE_EMAIL_NOT_CONFIGURED',
+          error: 'Invio email non ancora configurato. Puoi comunque copiare e condividere il link.'
+        }, 503, allowedOrigin);
+      }
+      const data = body.data || {};
+      const email = String(data.email || '').trim().toLowerCase();
+      const link = String(data.link || '').trim();
+      const spaceName = String(data.space_name || 'uno spazio condiviso').trim().slice(0, 100);
+      const senderName = String(data.sender_name || authenticatedUser.user_metadata?.full_name || authenticatedUser.user_metadata?.name || 'Un utente Tasca').trim().slice(0, 80);
+      let inviteUrl;
+      try { inviteUrl = new URL(link); } catch { inviteUrl = null; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+          !inviteUrl ||
+          inviteUrl.origin !== 'https://pascaledaniel00.github.io' ||
+          inviteUrl.pathname !== '/Tasca/' ||
+          !inviteUrl.searchParams.get('invite')) {
+        return json({ error: 'Dati dell’invito non validi.' }, 400, allowedOrigin);
+      }
+      const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+      const safeName = escapeHtml(senderName);
+      const safeSpace = escapeHtml(spaceName);
+      const safeLink = escapeHtml(inviteUrl.toString());
+      try {
+        const mailResponse = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + env.RESEND_API_KEY,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            from: env.INVITE_FROM_EMAIL,
+            to: [email],
+            subject: safeName + ' ti ha invitato a uno spazio condiviso su Tasca',
+            html: '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#183d32;line-height:1.6"><h1 style="font-size:24px">Hai ricevuto un invito su Tasca</h1><p><strong>' + safeName + '</strong> ti ha invitato a partecipare allo spazio condiviso <strong>' + safeSpace + '</strong>.</p><p>Accetta l’invito per iniziare a gestire insieme spese e budget.</p><p style="margin:28px 0"><a href="' + safeLink + '" style="display:inline-block;background:#173d32;color:#fff;text-decoration:none;padding:13px 22px;border-radius:8px;font-weight:bold">Accetta l’invito</a></p><p style="font-size:13px;color:#66736d">Il link è personale e scade dopo 7 giorni. Se non ti aspettavi questo invito, puoi ignorare questa email.</p><p style="font-size:12px;color:#8a9690">Tasca · Gestione semplice delle spese condivise</p></div>'
+          })
+        });
+        const mailResult = await mailResponse.json().catch(() => ({}));
+        if (!mailResponse.ok) {
+          console.error('Invio email invito non riuscito:', mailResponse.status, mailResult?.message || '');
+          return json({ code: 'INVITE_EMAIL_FAILED', error: 'Non sono riuscito a inviare l’email. Il link è stato creato: puoi copiarlo e condividerlo manualmente.' }, 502, allowedOrigin);
+        }
+        return json({ sent: true, email, id: mailResult.id || null }, 200, allowedOrigin);
+      } catch (error) {
+        console.error('Errore servizio email inviti:', error?.message || error);
+        return json({ code: 'INVITE_EMAIL_FAILED', error: 'Servizio email momentaneamente non raggiungibile. Puoi copiare il link e condividerlo manualmente.' }, 502, allowedOrigin);
+      }
+    }
     if (
       !['nudge', 'advice', 'quiz', 'chat'].includes(task) ||
       !body.data ||
